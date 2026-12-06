@@ -14,7 +14,8 @@ INSTALL_DIR = $(INSTALL) -d -m 755
 RM = rm
 RM_RF = $(RM) -rf
 CMAKE ?= cmake
-CMAKE_FLAGS = -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS=-fPIC
+# libsignal-protocol-c requires CMake < 3.5 policies, which CMake 4 refuses without this; older versions ignore it
+CMAKE_FLAGS = -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS=-fPIC -DCMAKE_POLICY_VERSION_MINIMUM=3.5
 
 ### flags
 #
