@@ -48,6 +48,34 @@ int __wrap_purple_prefs_get_int(const char * pref_name) {
     return pref_val;
 }
 
+/**
+ * The mock asserts the function was called, checks the IQ's type and its <pubsub> element, checks the publish node's
+ * name via 'node' and its item's ID via 'item_id', and calls the IQ's callback with a mocked answer type and packet.
+ */
+void __wrap_jabber_iq_send(JabberIq * iq_p) {
+    function_called();
+
+    assert_int_equal(iq_p->type, JABBER_IQ_SET);
+
+    xmlnode * pubsub_node_p = xmlnode_get_child_with_namespace(iq_p->node, "pubsub", "http://jabber.org/protocol/pubsub");
+    assert_non_null(pubsub_node_p);
+
+    xmlnode * publish_node_p = xmlnode_get_child(pubsub_node_p, "publish");
+    const char * node = xmlnode_get_attrib(publish_node_p, "node");
+    check_expected(node);
+
+    xmlnode * item_node_p = xmlnode_get_child(publish_node_p, "item");
+    const char * item_id = xmlnode_get_attrib(item_node_p, "id");
+    check_expected(item_id);
+
+    assert_non_null(iq_p->callback);
+    JabberIqType answer_type = mock_type(JabberIqType);
+    xmlnode * answer_p = mock_ptr_type(xmlnode *);
+    iq_p->callback(iq_p->js, (void *) 0, answer_type, iq_p->id, answer_p, iq_p->callback_data);
+
+    jabber_iq_free(iq_p);
+}
+
 char * __wrap_purple_base16_encode_chunked(const guchar *data, gsize len) {
     char * fp;
     fp = mock_ptr_type(char *);
@@ -198,6 +226,58 @@ static void test_lurch_util_fp_get_printable_invalid(void ** state) {
     assert_null(lurch_util_fp_get_printable((void *) &"fake non-null pointer"));
 }
 
+/**
+ * Sends the PEP item in a pubsub IQ of type set and logs the server's success answer as info.
+ */
+static void test_lurch_util_pep_publish_result(void ** state) {
+    (void) state;
+
+    JabberStream fake_js = {.next_id = 1}; // needed so an iq can be created
+    xmlnode * publish_node_p = xmlnode_from_str(
+        "<publish node='eu.siacs.conversations.axolotl.devicelist'>"
+          "<item id='current'><list xmlns='eu.siacs.conversations.axolotl'><device id='4223'/></list></item>"
+        "</publish>", -1);
+
+    expect_function_call(__wrap_purple_debug_info);
+    expect_function_call(__wrap_jabber_iq_send);
+    expect_string(__wrap_jabber_iq_send, node, "eu.siacs.conversations.axolotl.devicelist");
+    expect_string(__wrap_jabber_iq_send, item_id, "current");
+    will_return(__wrap_jabber_iq_send, JABBER_IQ_RESULT);
+    will_return(__wrap_jabber_iq_send, NULL);
+    expect_function_call(__wrap_purple_debug_info);
+
+    lurch_util_pep_publish(&fake_js, publish_node_p);
+}
+
+/**
+ * Logs an error in case the server answers the publish with an error.
+ */
+static void test_lurch_util_pep_publish_error(void ** state) {
+    (void) state;
+
+    JabberStream fake_js = {.next_id = 1}; // needed so an iq can be created
+    xmlnode * publish_node_p = xmlnode_from_str(
+        "<publish node='eu.siacs.conversations.axolotl.bundles:4223'>"
+          "<item id='current'><bundle xmlns='eu.siacs.conversations.axolotl'/></item>"
+        "</publish>", -1);
+    xmlnode * error_iq_p = xmlnode_from_str(
+        "<iq type='error'><error type='cancel'>"
+          "<forbidden xmlns='urn:ietf:params:xml:ns:xmpp-stanzas'/>"
+        "</error></iq>", -1);
+
+    expect_function_call(__wrap_purple_debug_info);
+    expect_function_call(__wrap_jabber_iq_send);
+    expect_string(__wrap_jabber_iq_send, node, "eu.siacs.conversations.axolotl.bundles:4223");
+    expect_string(__wrap_jabber_iq_send, item_id, "current");
+    will_return(__wrap_jabber_iq_send, JABBER_IQ_ERROR);
+    will_return(__wrap_jabber_iq_send, error_iq_p);
+    expect_function_call(__wrap_purple_debug_error);
+
+    lurch_util_pep_publish(&fake_js, publish_node_p);
+
+    xmlnode_free(error_iq_p);
+}
+
 int main(void) {
     const struct CMUnitTest tests[] = {
         cmocka_unit_test(test_lurch_util_axc_log_func_error),
@@ -209,7 +289,9 @@ int main(void) {
         cmocka_unit_test(test_lurch_util_uname_strip_empty),
         cmocka_unit_test(test_lurch_util_uname_get_db_fn),
         cmocka_unit_test(test_lurch_util_fp_get_printable),
-        cmocka_unit_test(test_lurch_util_fp_get_printable_invalid)
+        cmocka_unit_test(test_lurch_util_fp_get_printable_invalid),
+        cmocka_unit_test(test_lurch_util_pep_publish_result),
+        cmocka_unit_test(test_lurch_util_pep_publish_error)
     };
 
     return cmocka_run_group_tests_name("lurch_util", tests, NULL, NULL);

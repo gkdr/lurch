@@ -1,8 +1,12 @@
 #pragma once
 
 #include "axc.h"
+#include "jabber.h"
 
 #define JABBER_PROTOCOL_ID "prpl-jabber"
+
+#define PUBSUB_NODE_NAME "pubsub"
+#define PUBSUB_XMLNS "http://jabber.org/protocol/pubsub" // see XEP-0060: Publish-Subscribe (https://xmpp.org/extensions/xep-0060.html)
 
 // see https://www.ietf.org/rfc/rfc3920.txt
 #define JABBER_MAX_LEN_NODE 1023
@@ -65,3 +69,14 @@ char * lurch_util_fp_get_printable(axc_buf * key_buf_p);
  * @param ctx_p	the axc context
  */
 void lurch_util_axc_log_func(int level, const char * msg, size_t len, void * user_data);
+
+/**
+ * Publishes a PEP item by sending the IQ directly.
+ * Use this instead of jabber_pep_publish(), which silently drops the item unless the server's own JID advertises PEP.
+ * Many servers (e.g. Prosody 0.11+) only advertise it on the account's JID, as XEP-0163 specifies since version 1.2.
+ * The server's answer is logged via the callback.
+ *
+ * @param js_p The JabberStream to send the IQ on.
+ * @param publish_node_p The <publish> node. It is inserted into the IQ, which frees it, like with jabber_pep_publish().
+ */
+void lurch_util_pep_publish(JabberStream * js_p, xmlnode * publish_node_p);

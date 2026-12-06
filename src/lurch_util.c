@@ -2,6 +2,7 @@
 #include <purple.h>
 
 #include "axc.h"
+#include "iq.h"
 
 #include "lurch_util.h"
 
@@ -156,3 +157,45 @@ cleanup:
   return printable;
 }
 
+/**
+ * Callback for the IQ sent by lurch_util_pep_publish() that logs the server's answer.
+ */
+static void lurch_util_pep_publish_cb(JabberStream * js_p, const char * from, JabberIqType type, const char * id,
+                                      xmlnode * packet_p, gpointer data_p) {
+  char * packet_str = (void *) 0;
+
+  (void) js_p;
+  (void) from;
+  (void) data_p;
+
+  if (type == JABBER_IQ_ERROR) {
+    if (packet_p) {
+      packet_str = xmlnode_to_str(packet_p, (void *) 0);
+    }
+    purple_debug_error("lurch", "%s: publish %s failed: %s\n", __func__, id, packet_str ? packet_str : "(no answer)");
+    goto cleanup;
+  }
+
+  purple_debug_info("lurch", "%s: publish %s was successful\n", __func__, id);
+
+cleanup:
+  g_free(packet_str);
+}
+
+void lurch_util_pep_publish(JabberStream * js_p, xmlnode * publish_node_p) {
+  JabberIq * jiq_p = (void *) 0;
+  xmlnode * pubsub_node_p = (void *) 0;
+
+  jiq_p = jabber_iq_new(js_p, JABBER_IQ_SET);
+
+  pubsub_node_p = xmlnode_new_child(jiq_p->node, PUBSUB_NODE_NAME);
+  xmlnode_set_namespace(pubsub_node_p, PUBSUB_XMLNS);
+  xmlnode_insert_child(pubsub_node_p, publish_node_p);
+
+  jabber_iq_set_callback(jiq_p, lurch_util_pep_publish_cb, (void *) 0);
+
+  // the IQ is freed when it is sent
+  purple_debug_info("lurch", "%s: publishing to node %s (%s)\n", __func__,
+                    xmlnode_get_attrib(publish_node_p, "node"), xmlnode_get_attrib(jiq_p->node, "id"));
+  jabber_iq_send(jiq_p);
+}

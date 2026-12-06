@@ -193,7 +193,8 @@ $(BDIR)/test_lurch_util: $(OBJECTS_W_COVERAGE) $(VENDOR_LIBS) $(BDIR)/test_lurch
 	-Wl,--wrap=purple_debug_error \
 	-Wl,--wrap=purple_debug_info \
 	-Wl,--wrap=purple_debug_misc \
-	-Wl,--wrap=purple_base16_encode_chunked
+	-Wl,--wrap=purple_base16_encode_chunked \
+	-Wl,--wrap=jabber_iq_send
 	sh -c "set -o pipefail; $@ 2>&1 | grep -Ev ".*CRITICAL.*" | tr -s '\n'" # filter annoying and irrelevant glib output
 
 $(BDIR)/test_lurch_api: $(OBJECTS_W_COVERAGE) $(VENDOR_LIBS) $(BDIR)/test_lurch_api.o
@@ -206,7 +207,7 @@ $(BDIR)/test_lurch_api: $(OBJECTS_W_COVERAGE) $(VENDOR_LIBS) $(BDIR)/test_lurch_
 	-Wl,--wrap=purple_signal_connect \
 	-Wl,--wrap=purple_signal_disconnect \
 	-Wl,--wrap=purple_find_conversation_with_account \
-	-Wl,--wrap=jabber_pep_publish \
+	-Wl,--wrap=lurch_util_pep_publish \
 	-Wl,--wrap=jabber_chat_find_by_conv \
 	-Wl,--wrap=jabber_iq_send \
 	-Wl,--wrap=axc_get_device_id \
