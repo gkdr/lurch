@@ -487,7 +487,7 @@ static void lurch_bundle_request_cb(JabberStream * js_p, const char * from,
                                    "The owner should fix this, or remove the device from the list.", device_id_str, from);
 
   } else {
-    pubsub_node_p = xmlnode_get_child(packet_p, "pubsub");
+    pubsub_node_p = xmlnode_get_child(packet_p, PUBSUB_NODE_NAME);
     if (!pubsub_node_p) {
       ret_val = LURCH_ERR;
       err_msg_dbg = "no <pubsub> node in response";
@@ -601,8 +601,8 @@ static int lurch_bundle_request_do(JabberStream * js_p,
   jiq_p = jabber_iq_new(js_p, JABBER_IQ_GET);
   xmlnode_set_attrib(jiq_p->node, "to", to);
 
-  pubsub_node_p = xmlnode_new_child(jiq_p->node, "pubsub");
-  xmlnode_set_namespace(pubsub_node_p, "http://jabber.org/protocol/pubsub");
+  pubsub_node_p = xmlnode_new_child(jiq_p->node, PUBSUB_NODE_NAME);
+  xmlnode_set_namespace(pubsub_node_p, PUBSUB_XMLNS);
 
   device_id_str = g_strdup_printf("%i", device_id);
   rand_str = g_strdup_printf("%i", g_random_int());
