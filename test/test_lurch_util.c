@@ -278,6 +278,48 @@ static void test_lurch_util_pep_publish_error(void ** state) {
     xmlnode_free(error_iq_p);
 }
 
+/**
+ * The item with the ID "current" is the one clients read; without it, the last (newest) item is used.
+ */
+static void test_lurch_util_pep_item_current(void ** state) {
+    (void) state;
+
+    xmlnode * items_p = xmlnode_from_str(
+        "<items node='eu.siacs.conversations.axolotl.devicelist'>"
+          "<item id='outdated'><list xmlns='eu.siacs.conversations.axolotl'><device id='1111'/></list></item>"
+          "<item id='current'><list xmlns='eu.siacs.conversations.axolotl'><device id='2222'/></list></item>"
+        "</items>", -1);
+    xmlnode * first_p = xmlnode_get_child(items_p, "item");
+    xmlnode * current_p = xmlnode_get_next_twin(first_p);
+    assert_ptr_equal(lurch_util_pep_item_current(items_p), current_p);
+    xmlnode_free(items_p);
+
+    items_p = xmlnode_from_str(
+        "<items node='eu.siacs.conversations.axolotl.devicelist'>"
+          "<item id='current'><list xmlns='eu.siacs.conversations.axolotl'><device id='2222'/></list></item>"
+          "<item id='newer'><list xmlns='eu.siacs.conversations.axolotl'><device id='1111'/></list></item>"
+        "</items>", -1);
+    current_p = xmlnode_get_child(items_p, "item");
+    assert_ptr_equal(lurch_util_pep_item_current(items_p), current_p);
+    xmlnode_free(items_p);
+
+    items_p = xmlnode_from_str(
+        "<items node='eu.siacs.conversations.axolotl.devicelist'>"
+          "<item id='older'><list xmlns='eu.siacs.conversations.axolotl'><device id='1111'/></list></item>"
+          "<item id='newer'><list xmlns='eu.siacs.conversations.axolotl'><device id='2222'/></list></item>"
+        "</items>", -1);
+    first_p = xmlnode_get_child(items_p, "item");
+    xmlnode * last_p = xmlnode_get_next_twin(first_p);
+    assert_ptr_equal(lurch_util_pep_item_current(items_p), last_p);
+    xmlnode_free(items_p);
+
+    items_p = xmlnode_from_str("<items node='eu.siacs.conversations.axolotl.devicelist'/>", -1);
+    assert_null(lurch_util_pep_item_current(items_p));
+    xmlnode_free(items_p);
+
+    assert_null(lurch_util_pep_item_current(NULL));
+}
+
 int main(void) {
     const struct CMUnitTest tests[] = {
         cmocka_unit_test(test_lurch_util_axc_log_func_error),
@@ -291,7 +333,8 @@ int main(void) {
         cmocka_unit_test(test_lurch_util_fp_get_printable),
         cmocka_unit_test(test_lurch_util_fp_get_printable_invalid),
         cmocka_unit_test(test_lurch_util_pep_publish_result),
-        cmocka_unit_test(test_lurch_util_pep_publish_error)
+        cmocka_unit_test(test_lurch_util_pep_publish_error),
+        cmocka_unit_test(test_lurch_util_pep_item_current)
     };
 
     return cmocka_run_group_tests_name("lurch_util", tests, NULL, NULL);
